@@ -109,3 +109,64 @@
   - `UnitSelect` renders inside the search `<form>` as a child, next to the Search button.
 - **Concepts explained:** None new.
 - **TODO:** Choose how `UnitSelect` gets into the form: `SearchBar` renders it and passes the units props through, or `App` passes it in as `children`.
+
+## 2026-12-14 — Types: `src/interfaces/weather.ts`
+
+- **Did:** The student wrote `Units`, `Status`, `Weather` and `SavedLocation` in one file, `src/interfaces/weather.ts`. The shape matches `docs/TASK.md`. The inline `weather` object is pulled out as a named `Weather` interface, and its fields are unchanged.
+- **Options considered:** One file for all the weather types vs one file per type. Criterion: how many types there are now and how easy they are to find.
+- **Decision & justification:** One file — "for the current small scale".
+- **Concepts explained:** None new.
+- **TODO:** Decide what `tempC` holds when `units` is `imperial`. Choose how `UnitSelect` gets into the search form (A: `SearchBar` passes the props through, or B: `App` passes it as `children`).
+
+## 2026-12-14 — Feature 2: how `UnitSelect` gets into the search form
+
+- **Did:** Chose how `UnitSelect` is composed into the search form. No code yet.
+- **Options considered:** A: `SearchBar` renders `UnitSelect` and passes the units props through. B: `App` passes `<UnitSelect>` to `SearchBar` as `children`. Criteria: what `SearchBar`'s props have to hold, which component changes when another control is added, who decides the layout, and how to test `SearchBar` on its own. Reading: react.dev → Passing Props to a Component → "Passing JSX as children".
+- **Decision & justification:** Declined by student — chose B (`UnitSelect` passed as `children`) but gave no reason. Justification still owed.
+- **Concepts explained:** None new.
+- **TODO:** One-line reason for B. Decide what `tempC` holds when `units` is `imperial`.
+
+## 2026-12-14 — Feature 2: `SearchBar`, `UnitSelect`, layout (first draft)
+
+- **Did:** The student wrote `SearchBar` (a controlled input with `useState`; submit trims the text and ignores it if empty; `UnitSelect` comes in as `children`), `UnitSelect` (no state of its own, typed `units` / `onUnitsChange`), and an `App` layout with search and results sections. `App` keeps a `searchQuery` (`SearchRequest`: query + units, captured on submit). The student added `interfaces/search.ts` (`SearchRequest`) and moved `Status` to `interfaces/shared.ts`. No API calls yet. Reviewed: lint fails (unused `searchQuery`; `role="search"` flagged in favour of the `<search>` element), format fails, the starter smoke test fails because the heading was removed, `tsc` reports `searchQuery` unused.
+- **Options considered:** Review only, no new decision point.
+- **Decision & justification:** Moving `Status` to `shared.ts`: reason not given yet; the student has been asked. Storing the submitted search as `searchQuery` state in `App` is the first step towards the open Feature 3 question of what triggers the fetch effect. It is still to be confirmed there.
+- **Concepts explained:** Review points: a `console.log` left in the submit handler (the console has to stay clean); the `<select>` has no label; the `as Units` cast after a check (vs a type guard); setter names that don't match their state (`searchValue` / `setQuery`).
+- **TODO:** Fix lint, format and the smoke test. Give reasons for B (`children`) and for `shared.ts`. Decide what `tempC` holds for `imperial`.
+
+## 2026-12-14 — Feature 2: fixes, the units type guard, first tests
+
+- **Did:** The student fixed the review points from the first draft. Removed the `console.log`; renamed the setter to `setSearchValue`; dropped `role="search"`; gave the `<select>` a label (`hidden` attribute); made `children` optional; showed `searchQuery` in the results section as a placeholder. Added `constants/units.ts` (`UNITS` tuple, `UNIT_LABELS`) and `helpers/units.ts` with the type guard `isUnitsCorrect(value: unknown): value is Units`. Wrote tests: `units.test.ts` (the guard), `SearchBar.test.tsx` (controlled input, trimming, Enter, empty submit ignored, children), `UnitSelect.test.tsx` (options, controlled value, change callback, invalid value ignored), and `App.test.tsx` (the submitted search carries the selected units), replacing the starter smoke test. Status: 16 tests pass, 100% coverage, `tsc` clean, lint has 0 errors and 4 warnings, format fails on 4 files.
+- **Options considered:** Review only. The new `helpers/` and `constants/` folders weren't in the step 1 plan.
+- **Decision & justification:** Moving the units check into a helper: the student chose it so it can be tested on its own (it has a test file). Reasons for the `helpers/` and `constants/` folders: not given yet; the student has been asked.
+- **Concepts explained:** A type guard (`value is Units`) narrows the type at the call site, so a later `as` cast isn't needed.
+- **TODO:** Close Feature 2: format, the remaining review points, the owed reasons (B `children`, `shared.ts`, new folders, `tempC` for imperial), the explain-back, then a commit.
+
+## 2026-12-14 — Feature 2: App test and the placeholder text
+
+- **Did:** Review follow-up. No code change.
+- **Options considered:** Rewrite the App test now vs when the placeholder is replaced.
+- **Decision & justification:** Deferred by student — "the test will be adjusted due to new logic, out of the Feature 2 scope"; revisit in Feature 3, when the results area shows real data.
+- **Concepts explained:** None new.
+- **TODO:** Rewrite `App.test.tsx` in Feature 3. Resolve the 4 lint warnings (locations given to the student).
+
+## 2026-12-14 — Feature 2: lint warnings and test cleanup
+
+- **Did:** The student split `SearchBar.test.tsx` into two `describe` blocks (rendering, search logic) and removed the duplicate submit test. The children test now checks the order (`['Test', 'Search']`). Rewrote `units.test.ts` with `it.each`, which also clears the `no-useless-undefined` warning without silencing the rule. Removed the `as Units` cast now that the type guard narrows the type. Replaced the `hidden` label with a `.visually-hidden` class (`src/index.css`, imported in `main.tsx`). Status: lint 0 warnings and 0 errors, format clean, `tsc` clean, 16 tests pass.
+- **Options considered:** For the `max-lines-per-function` warnings in test files: split the `describe` blocks, remove duplicate tests, or relax the rule for `*.test.tsx`. Criteria: whether the limit protects anything in a test file, whether the split groups tests in a way that means something, and how a reviewer sees a config override.
+- **Decision & justification:** Split the blocks and removed the duplicate test, keeping the rule as it is. Reason not given in words yet.
+- **Concepts explained:** The `hidden` attribute hides a label from assistive tech as well as from view. A visually-hidden class keeps it available to screen readers and to `getByLabelText`.
+- **TODO:** `getAllByLabelText('Units')[0]` in `App.test.tsx` (folded into the deferred Feature 3 rewrite). Owed reasons: B `children`, `shared.ts`, the `helpers/` and `constants/` folders, `tempC` for imperial. Explain-back on `units`. Commit Feature 2.
+
+## 2026-12-14 — Feature 2: reasons and explain-back (closing)
+
+- **Did:** The student gave the reasons owed for Feature 2 and explained the `units` data flow back. No code change.
+- **Options considered:** See the earlier Feature 2 entries (composition A/B, lint options, folders, `tempC`).
+- **Decision & justification:**
+  - Splitting the test `describe` blocks instead of relaxing the rule: "less spaghetti code, splitting into smaller parts helps to understand each part better".
+  - B (`UnitSelect` as `children`), replacing "Declined — justification owed" above: "`SearchBar` only owns the query and never uses units, so it keeps the parts small and simple".
+  - `constants/`: "I don't want constants mixed up with interfaces". `helpers/`: "much easier to keep them separate to test them, and it keeps components cleaner".
+  - `tempC`: keeps the name from the task and holds only the number in the location's units; "units live in `units`", so the display reads `units` for the label.
+  - Moving `Status` to `shared.ts`: reason still owed.
+- **Concepts explained:** Explain-back, in the student's words: "`App` holds units in state. `UnitSelect` only receives them and reports changes. `SearchBar` doesn't touch them at all. `searchQuery` holds the exact units that go with the location name at submit time; reading them later could store a location with the wrong units."
+- **TODO:** Reason for `shared.ts`. Commit Feature 2. Feature 3: `AbortSignal`, what triggers the effect, error messages, rewrite `App.test.tsx`.
