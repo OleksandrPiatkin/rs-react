@@ -170,3 +170,205 @@
   - Moving `Status` to `shared.ts`: reason still owed.
 - **Concepts explained:** Explain-back, in the student's words: "`App` holds units in state. `UnitSelect` only receives them and reports changes. `SearchBar` doesn't touch them at all. `searchQuery` holds the exact units that go with the location name at submit time; reading them later could store a location with the wrong units."
 - **TODO:** Reason for `shared.ts`. Commit Feature 2. Feature 3: `AbortSignal`, what triggers the effect, error messages, rewrite `App.test.tsx`.
+
+## 2026-12-14 — Feature 3: what triggers the search fetch
+
+- **Did:** Feature 2 committed (`dce7920`). Chose what triggers the search fetch. No code yet.
+- **Options considered:** A: an effect that watches `searchQuery` and fetches when it changes. B: start the fetch in the submit handler, with no effect. Criteria: the task requires fetches to run through `useEffect`; what happens on a repeated identical submit; how each option cancels a stale search or cleans up on unmount. Reading: `docs/hooks.md` → Basic Hooks (`useEffect`); react.dev "You Might Not Need an Effect" → Fetching data.
+- **Decision & justification:** A, an effect on `searchQuery` — "let's keep it simple".
+- **Concepts explained:** None new.
+- **TODO:** Decide what a repeated identical submit should do. Decide whether the API functions take an `AbortSignal`. Decide how failures become readable messages.
+
+## 2026-12-14 — Feature 3: search request lifecycle and cancellation
+
+- **Did:** The student described the search request lifecycle. No code yet.
+- **Options considered:** Stale-request handling: A, an `AbortController` whose `signal` goes down to `fetch` and is aborted in cleanup, vs B, an ignore flag in the effect. Criteria: whether stale results can overwrite newer ones, whether the old request keeps running, the `api/` signature, keeping abort errors away from the user, and testability. Reading: `docs/hooks.md` → Basic Hooks (`useEffect`); react.dev "Synchronizing with Effects" → Fetching data; MDN `AbortController`.
+- **Decision & justification:**
+  - Cancellation: A, `AbortController` with `signal` passed to `fetch`. The reason is the user-facing cancel: "while loading, the submit button shows a spinner and says Cancel; if clicked, abort and return to the initial state".
+  - Repeated submit of the same city (same or different units): fetch again — "local storage data on the same request could be outdated", so a new request is a refresh.
+  - Request timeout: 45 s.
+- **Concepts explained:** None new yet.
+- **TODO:** Resolve the open questions raised with the student: the "disabled" vs clickable "Cancel" button; what Enter does while loading; how a Cancel click reaches the effect's controller; timeout vs user cancel (which one shows an error); what "initial state" means for an earlier result; whether a search for an already-saved city updates the saved item (overlaps Feature 4).
+
+## 2026-12-14 — Feature 3: cancel, timeout and the loading UI
+
+- **Did:** Resolved the open questions from the previous entry. No code yet.
+- **Options considered:** See the previous entry (disabled vs Cancel button, how Cancel reaches the controller, timeout vs cancel, the earlier result, search vs saved item).
+- **Decision & justification:**
+  - While loading, the Search button and the input are disabled and a separate Cancel button appears beside Search, so Enter does nothing until loading ends.
+  - Cancel calls `setSearchQuery(null)`. The effect depends on `searchQuery`, so its cleanup runs and calls `abort()`, and the controller never leaves the effect.
+  - One combined signal (user abort + 45 s timeout). The `catch` checks `error.name`: `TimeoutError` shows "Server error, please try again"; `AbortError` shows nothing.
+  - Cancel touches only the request in flight: the last successful result (e.g. London) stays, and the input keeps its text.
+  - A search for an already-saved city should update the saved item: Deferred by student to Feature 4. In Feature 3 a search only shows the latest result.
+- **Concepts explained:** `AbortSignal.timeout()` and `AbortSignal.any()`; a timeout rejects with `TimeoutError`, a manual abort with `AbortError`.
+- **TODO:** Messages for the other failures (city not found, HTTP error status, network down). Define the `api/` signatures and types before writing any bodies.
+
+## 2026-12-14 — Feature 3: who detects errors, who shows them
+
+- **Did:** Chose where errors are detected and where they become messages. No code yet.
+- **Options considered:** For not found / HTTP error status / network down: the `api/` function throws vs the hook checks the result; and what the user sees for each.
+- **Decision & justification:** The `api/` functions detect each failure (including an empty geocoding result and `!response.ok`) and throw a typed error. The hook catches it and maps it to a readable message. Exact wording: Deferred by student — "to be explored during implementation".
+- **Concepts explained:** `fetch` doesn't reject on HTTP error statuses (check `response.ok`); a city that doesn't exist comes back as 200 with no results; a network failure rejects with `TypeError`.
+- **TODO:** Define the shape of the typed error. Write the `api/` response types and signatures before the bodies. Write the messages during implementation.
+
+## 2026-12-14 — Feature 3: shape of the typed API error
+
+- **Did:** Chose the shape of the error the `api/` layer throws. No code yet.
+- **Options considered:** A: a custom `Error` subclass with a `kind` field, checked with `instanceof`. B: a plain `Error` with `name`/`cause` set to known strings. Criteria: telling your own errors apart from `AbortError`, `TimeoutError` and the network `TypeError` when `catch` gives `unknown`; checking every `kind` with a union + `switch`; how readable the tests are. Reading: MDN `Error` → Custom error types, `Error.cause`; TypeScript handbook → Narrowing (`instanceof`, discriminated unions).
+- **Decision & justification:** A, a custom `ApiError` class — "I can isolate error-related logic there".
+- **Concepts explained:** An `Error` subclass is allowed; the class-component restriction applies only to components.
+- **TODO:** Define the `kind` union and decide what the class holds. Write the response types and the `api/` signatures before the bodies.
+
+## 2026-12-14 — Feature 3: where `ApiError` lives
+
+- **Did:** Chose the file location for `ApiError`. No code yet.
+- **Options considered:** `api/`, `helpers/`, or elsewhere. Criterion: consistency with the earlier folder decisions.
+- **Decision & justification:** `src/api/` — "stays with the files related to API calls".
+- **Concepts explained:** None new.
+- **TODO:** Decide whether `ApiError` holds only facts (`kind`, status, cause) or also the user message, and keep that consistent with "the hook maps errors to messages". Write the response types and the `api/` signatures before the bodies.
+
+## 2026-12-14 — Feature 3: `api/` layer, first draft (review)
+
+- **Did:** The student wrote the `api/` layer and its support files: `api/ApiError.ts` (a `kind` union from `API_ERRORS`, `status`, the static helpers `kindFromStatus` / `fromResponse`), `api/searchLocation.ts` (geocoding with runtime type guards, maps results to `GeoLocation[]`, throws `notFound` on empty results), `api/getWeather.ts` (forecast in the requested `temperature_unit`), `constants/api.ts`, `constants/errors.ts` (`API_ERROR_MESSAGES` and `REQUEST_ERROR_MESSAGES` for timeout/offline/unknown), `helpers/records.ts` (`isRecord`), `interfaces/openMeteo.ts`, and tests for `ApiError` and the `searchLocation` happy path. Status: 27 tests pass; `tsc` has 5 errors, all in `getWeather.ts`; lint has 1 error (unused `API_UNITS`).
+- **Options considered:** Review only.
+- **Decision & justification:** The user-facing messages live in `constants/errors.ts`, separate from `ApiError`, so the class holds only facts (`kind`, `status`). This matches "the hook maps errors to messages" (the open point from the `ApiError` entries). Validating API responses at runtime with type guards came from the student; the reason hasn't been stated yet.
+- **Concepts explained:** Review points: `getWeather` still uses the old `ApiError(status, text)` signature; it imports a missing `constants/weather` while `API_UNITS` sits unused; field-name and type mismatches between the guard, the interface and the mapping (`temperature` vs `temperature_2m`, `time` string vs number); the geocoding base URL; interface fields that are required but aren't checked or present (`country`, `results`); every 4xx mapped to `notFound`; tests cover only the happy path.
+- **TODO:** Fix `tsc` and lint. Decide what a search shows when geocoding returns several matches (a new decision). Decide what `fetchedAt` means. Add tests for the failure paths and for `getWeather`.
+
+## 2026-12-14 — Feature 3: `api/` layer status check
+
+- **Did:** Status check on the `api/` layer. Since the first review the student fixed `getWeather`: it now uses `ApiError(kind, status)` and `API_UNITS`, and there's a new `invalidResponse` kind. Status: `tsc` clean, lint clean, format clean, 27 tests pass.
+- **Options considered:** Review only.
+- **Decision & justification:** No new decision. Still owed: why API responses are checked at runtime with type guards. Still open: what a search shows when geocoding returns several matches; what `fetchedAt` means.
+- **Concepts explained:** Review points still open. These are runtime bugs that `tsc` can't catch, because it trusts a guard's `value is X` without checking it. The `getWeather` guard checks `current.temperature` and a numeric `time`, while the API sends `temperature_2m` and the interface says `time` is a string, and it never checks `weather_code`. The geocoding URL points at the forecast host. The `openMeteo.ts` interfaces mark fields as required that the guards don't check and real data leaves out (`country`, `country_id`, `country_code`, `results`). `ApiError` maps every 4xx to `notFound`, its `status` is optional on the field but required in the constructor, and `super()` leaves `message` empty. Typos: `iaForcastResponce`, `errror`.
+- **TODO:** Explain back how a guard that checks the wrong field still compiles. Fix the points above. Decide how to handle several geocoding matches. Write the failure-path tests for `searchLocation` and `getWeather`. Commit the `api/` layer.
+
+## 2026-12-14 — Feature 3: `api/` fixes, runtime guards, several matches, `fetchedAt`
+
+- **Did:** The student fixed most of the open review points and both typos. The geocoding URL now points at `geocoding-api.open-meteo.com`. The `getWeather` guard checks `temperature_2m` and a string `time`. The optional fields in `openMeteo.ts` (`country*`, `results`) now match the real data. `ApiError` takes an optional `status`, passes a message to `super()`, and has a new `badRequest` kind with its own message. Status: `tsc`, lint and format clean; 27 tests pass.
+- **Options considered:** Several geocoding matches: auto-pick the first match vs let the user pick from a list. Criteria: what the user expects for an ambiguous name, how much UI and state it adds, how it changes the effect chain.
+- **Decision & justification:**
+  - Runtime guards (the reason owed): "TypeScript disappears at runtime, and I want to check the raw data from the server and catch broken data before it breaks a component".
+  - Several matches: show them as separate items, and the user picks one to save — the next search replaces the list (with several matches, one, or none).
+  - `fetchedAt`: Unix time in milliseconds (`Date.now()`).
+  - Failure-path tests for `searchLocation` and `getWeather`: Deferred by student — "leaving tests for future fixes".
+- **Concepts explained:** None new.
+- **TODO:** The `getWeather` guard still doesn't check `weather_code`. The student has been asked why HTTP 400 maps to `notFound` and 404 to `badRequest`, and whether "try again later" fits a bad request. Decide when weather is fetched for a list of matches (every match vs only the one picked). Decide whether `fetchedAt` is when the response arrived or the API's `current.time`. Write the failure-path tests before Feature 3 is done.
+
+## 2026-12-14 — Feature 3: when weather is fetched for a list of matches
+
+- **Did:** Chose the flow from search to weather. No code yet.
+- **Options considered:** Fetch weather for every match as soon as the list arrives vs only for the place the user picks. Criteria: how many requests each makes, what a list item shows before the pick, how the single `searchQuery` effect and its abort controller cope with a second fetch step. Reading: `docs/hooks.md` → Basic Hooks (`useEffect`).
+- **Decision & justification:**
+  - Weather is fetched only after the user picks a place. Reason not given in words yet; the student has been asked.
+  - The geocoding list is filtered to populated places (`feature_code` starting with `PPL`) "so there will be fewer results"; the list shows options by city name.
+  - Cleanup for the weather fetch: the same pattern as Cancel — the effect's cleanup aborts the request in flight before a new one starts.
+- **Concepts explained:** None new.
+- **TODO:** One-line reason for fetch-after-pick. `feature_code` isn't in `GeocodingResult`, the guard or `GeoLocation` yet. Decide where the `PPL` filter lives (`api/` or the hook) and what happens when it leaves nothing. Decide how two places with the same name are told apart in the list. Decide what a new search does to a weather fetch in flight. Still open from the last entry: `weather_code` in the guard, 400 → `notFound`, the `badRequest` message, `query` undefined, which moment `fetchedAt` records.
+
+## 2026-12-14 — Feature 3: search/pick state, same-name places, where the filter lives
+
+- **Did:** Answered the open questions from the previous entry. No code yet.
+- **Options considered:** Where the `PPL` filter lives (`searchLocation` in `api/` vs the hook), criterion: the step 1 rule "`api/` holds plain requests, hooks hold the flow". How the list tells same-name places apart. What a new search and Cancel do to a weather fetch in flight.
+- **Decision & justification:**
+  - The submit handler sets a new `searchQuery` and calls `setSelected(null)`, so the weather effect's cleanup aborts any weather fetch before the new search starts. Cancel stops whichever request is running.
+  - Same-name places: each list option shows `country`, `admin1`, `admin2` and `admin3` when they exist.
+  - The filter goes in `searchLocation`, and `feature_code?: string` is added to `GeocodingResult` — "it handles the location search logic; for this task a location means a city".
+- **Concepts explained:** None new.
+- **TODO:** Say which state Cancel sets in each phase (searching vs fetching weather), and whether the list of matches survives it. Decide what happens when the filter leaves nothing, and whether a result with no `feature_code` is kept. `admin2`/`admin3` must be added to `GeoLocation` and the mapping. Still owed: the reason for fetch-after-pick, why 400 → `notFound`. Still open: `weather_code` in the guard, the `badRequest` message, `query` undefined, which moment `fetchedAt` records.
+
+## 2026-12-14 — Feature 3: empty filter result, missing `feature_code`
+
+- **Did:** Closed two of the open filter questions. No code yet.
+- **Options considered:** Filter leaves zero results: `notFound` vs an empty list the UI handles. A result with no `feature_code`: keep vs drop.
+- **Decision & justification:**
+  - Zero results after the `PPL` filter: throw `notFound`, the same as an empty geocoding response. Reason not given yet.
+  - A result with no `feature_code`: dropped. Reason not given yet.
+- **Concepts explained:** None new.
+- **TODO:** The Cancel walkthrough (which state Cancel sets while searching vs while fetching weather, and whether the list survives); where the list of matches lives and what clears it. `admin2`/`admin3` in `GeoLocation` and the mapping. Owed reasons: fetch-after-pick, 400 → `notFound`. Open: `weather_code` in the guard, the `badRequest` message, `query` undefined, which moment `fetchedAt` records.
+
+## 2026-12-14 — Feature 3: Cancel while fetching weather, where the matches live
+
+- **Did:** Finished the Cancel walkthrough. No code yet.
+- **Options considered:** See the previous entries (which state Cancel sets in each phase, whether the list survives, where the list lives).
+- **Decision & justification:**
+  - Cancel while the weather is loading calls `setSelected(null)`, and the weather effect's cleanup aborts the fetch.
+  - The list of matches stays after Cancel so the user can pick again. It isn't saved, so it lasts until a new search or a page reload.
+  - The list lives in `App` state as `matches`. It is set when `searchLocation` succeeds and cleared by a new search.
+- **Concepts explained:** None new.
+- **TODO:** How one Cancel button knows which phase it is in (which setter to call). Whether `selected`, `matches` and the flow sit directly in `App` or in a custom hook that `App` calls (step 1 put "the flow" in `hooks/`). What happens to weather already shown when Cancel clears `selected`. Plus the open items from the previous entries.
+
+## 2026-12-14 — Feature 3: `useWeatherSearch` owns the flow
+
+- **Did:** Settled where the search flow lives and how Cancel knows its phase. No code yet.
+- **Options considered:** State and both effects directly in `App` vs a custom hook that `App` calls. Criteria: how big `App` gets, testing the flow without rendering the UI, the step 1 rule "`hooks/` holds the flow". One status for the whole flow vs a loading flag per phase. Reading: `docs/hooks.md` → Custom Hooks.
+- **Decision & justification:**
+  - A custom hook, `useWeatherSearch`, called by `App`, owns `searchQuery`, `matches`, `selected`, the weather and both effects — "the hook owns the logic; the button doesn't".
+  - One phase value for the whole flow; Cancel reads it to know what to abort. The phases never overlap: a pick is only possible after geocoding has finished, and a new search clears the whole list.
+  - Cancel changes nothing on screen; it only aborts the request in flight. So weather already shown (e.g. London) stays when a Paris fetch is cancelled.
+- **Concepts explained:** None new.
+- **TODO:** Since Cancel leaves the screen alone, the weather result has to be stored on its own, not derived from `selected`. Define the phase union and the hook's return type before the bodies. Decide what the screen shows when a search is cancelled, given that submit has already cleared the list. Plus the open items from the previous entries.
+
+## 2026-12-14 — Feature 3: `searchLocation` filter and `useWeatherSearch` types (review)
+
+- **Did:** The student finished the `searchLocation` edits: `feature_code` (and `admin4`) added to `GeocodingResult`/`GeoLocation` and the mapping; a new `helpers/city.ts` with `isCity` (keeps `PPL*`, drops a missing `feature_code` and the codes in `EXCLUDED_PLACE_CODES`: `PPLH`, `PPLQ`, `PPLW`); `notFound` when nothing is left. Wrote the hook's types without bodies: `SEARCH_PHASES`/`SearchPhase` in `constants/search.ts`, and `WeatherResult` (location, weather, units) and `WeatherSearch` (phase, matches, selected, result, error, `search`/`pick`/`cancel`) in `interfaces/search.ts`. Status: `tsc` clean; lint 2 warnings (`no-array-callback-reference` in `searchLocation.ts`); format fails on `searchLocation.test.ts`; 27 tests pass.
+- **Options considered:** Review only. A new point raised for the return type: a flat interface with optional fields vs a discriminated union keyed by `phase`. Criteria: which impossible combinations the type allows, how the component reads it, how much code each needs. Reading: TypeScript handbook → Narrowing → Discriminated unions.
+- **Decision & justification:** Excluding historical, abandoned and destroyed places (`PPLH`/`PPLQ`/`PPLW`) came from the student. Reason not stated in words yet. The shape of the return type is still open.
+- **Concepts explained:** Review points: `'searching'` appears twice in `SEARCH_PHASES`; the `notFound` check before the filter makes `data.results ?? []` redundant; `helpers/city.ts` imports with a `.ts` extension, unlike the other files; `SearchPhase` is defined in `constants/` while the other types live in `interfaces/`; no phase is defined for "after Cancel".
+- **TODO:** Fix the lint warnings, format and the duplicate phase. Decide which phase Cancel leaves in each case. Choose the return-type shape. Still open: `weather_code` isn't checked in the `getWeather` guard, the `badRequest` message, `query` undefined in `notFound`. Owed reasons: fetch-after-pick, 400 → `notFound`. Failure-path tests (deferred), now also for `isCity`.
+
+## 2026-12-14 — Feature 3: return-type shape for `useWeatherSearch`
+
+- **Did:** Chose the shape of the hook's return type. No code yet.
+- **Options considered:** A flat interface with optional fields vs a discriminated union keyed by `phase`. Criteria: which impossible combinations each allows, how `App` reads it, how much code each needs. Reading: TypeScript handbook → Narrowing → Discriminated unions.
+- **Decision & justification:** Declined by student — chose the discriminated union keyed by `phase` but gave no reason. Justification still owed.
+- **Concepts explained:** Clarified review point 4: the `cities.length === 0` check after the filter is needed; only the `?? []` fallback is dead code, because the earlier `notFound` check already throws when `results` is missing or empty.
+- **TODO:** Reason for the union. Which phase Cancel leaves (cancelled search vs cancelled weather). Plus the open items from the previous entry.
+
+## 2026-12-14 — Feature 3: union structure; the phase after Cancel deferred
+
+- **Did:** Refined the return-type decision and postponed the phase after Cancel. No code yet.
+- **Options considered:** See the previous entry (flat interface vs discriminated union). For the phase after Cancel: cancelled search (empty list) vs cancelled weather fetch (list still shown).
+- **Decision & justification:**
+  - Return type: a discriminated union keyed by `phase` for the state, with the actions (`search`, `pick`, `cancel`) kept outside it. This is the structure; the reason for choosing a union is still owed.
+  - The phase after Cancel: Deferred by student — "after real data check and load, to have something working on". Revisit once search and pick work against the real API, before writing `cancel`.
+- **Concepts explained:** None new.
+- **TODO:** Write the union variants (one per phase, with its fields). First slice of the hook: search + pick, leaving out `cancel`. Then revisit the phase after Cancel. A one-line reason for the union. Open items from the earlier review entries.
+
+## 2026-12-14 — Feature 3: `SearchState` union (review)
+
+- **Did:** The student wrote `SearchState` in `interfaces/search.ts` as a discriminated union with seven phases (`idle`, `searching`, `searchFailed`, `choosing`, `loadingWeather`, `weatherFailed`, `done`). `SearchPhase` is now derived from it (`SearchState['phase']`), replacing the `SEARCH_PHASES` constant (which also clears the duplicate). The actions are `SearchActions`, and the hook's return type is `SearchState & SearchActions`. Every phase except `done` carries an optional `result` (the last weather, which stays on screen); `done` requires it. Status: `tsc`, lint and format clean; 27 tests pass.
+- **Options considered:** Review only. A new decision raised for the hook body: hold the union in one `useState` vs a `useReducer` with actions. Criteria: how many transitions there are, whether the transition logic can be tested as a pure function, consistency with the earlier choices. Reading: `docs/hooks.md` → Basic Hooks (`useState`), Advanced Hooks (`useReducer`).
+- **Decision & justification:** No new decision yet.
+- **Concepts explained:** Deriving the phase type from the union keeps one source of truth. An intersection with a union distributes, so narrowing on `phase` still works on `WeatherSearch`. Review questions: `weatherFailed` has no `selected` (can `App` show which place failed?); `searchFailed` has no `request`. With the state in one object, the earlier plan "Cancel calls `setSearchQuery(null)` / `setSelected(null)`" no longer fits as written, and each effect needs a dependency it can read from the union.
+- **TODO:** Choose `useState` vs `useReducer` for `SearchState`. Decide what each effect depends on. Answer the `weatherFailed`/`selected` question. Phase after Cancel (deferred). Reason for the union. `weather_code` in the guard, `badRequest` message, `query` undefined. Tests (deferred).
+
+## 2026-12-14 — Feature 3: failed phases keep what's needed for retry
+
+- **Did:** Answered the two `SearchState` review questions. No code yet.
+- **Options considered:** Whether `weatherFailed` carries `selected` and `searchFailed` carries `request`. Criterion: what `App` needs to render in that phase.
+- **Decision & justification:**
+  - `weatherFailed` gets `selected` — "App can then mark that item and offer a retry that reuses `pick`, so the hook needs no new action".
+  - `searchFailed` keeps `request` — "App needs the request for the retry button".
+- **Concepts explained:** None new.
+- **TODO:** A retry passes the same `request` / `selected` object back in, so check that the effects still re-run when the value hasn't changed (ties to the effect-dependency question). Choose `useState` vs `useReducer` for `SearchState`. Plus the open items from the previous entry.
+
+## 2026-12-14 — End of session: status before submission
+
+- **Did:** The student stopped work here to submit. Checked the project against `docs/TASK.md`: `tsc`, lint and format clean; 27 tests pass; coverage 85.07% statements, 83.33% branches, 80.76% functions, 84.37% lines. Coverage only counts files the tests import, so `getWeather.ts` (no tests yet) isn't in that number.
+  - Feature 1 (setup) and Feature 2 (layout, controlled search input, units selector): done and committed.
+  - Feature 3 (fetch, loading, error): partly done. The `api/` layer (`searchLocation`, `getWeather`, `ApiError`, messages) and the `SearchState` types exist; `useWeatherSearch`, the loading indicator and the error UI are not written. Not committed yet.
+  - Features 4 (saved locations), 5 (`useLocalStorage`), 6 (fetching through `useEffect`) and 7 (Error Boundary): planned in earlier entries, not implemented.
+  - Feature 8 (tests): tests exist for `ApiError`, the `searchLocation` happy path and the Feature 2 components. None yet for the reducer, the custom hooks, the loading and error UI, or the boundary.
+- **Options considered:** Reconciling the task's decision points against this log.
+- **Decision & justification:**
+  - `useState` vs `useReducer` for saved locations: `useReducer`, decided and justified (2026-12-11 / 2026-12-13); not implemented.
+  - Custom-hook boundary: `useLocalStorage` (generic) and `useWeatherSearch` (owns the search flow), both decided; not implemented.
+  - `useEffect` correctness: `AbortController` + 45 s timeout, cleanup on dependency change, decided; not implemented. The effect dependencies for retry / repeated search: Deferred by student — session ended before an answer; revisit before writing `useWeatherSearch`.
+  - `useState` vs `useReducer` for `SearchState`: Deferred by student — session ended before an answer.
+  - Phase after Cancel: Deferred by student (earlier entry).
+  - Error Boundary design: Unresolved (not student's call) — not reached this session.
+  - Overall test strategy (what to test, `vi` mocks vs MSW): Unresolved (not student's call) — never asked as its own decision. Mocking `fetch` with `vi.stubGlobal` is what the student has used so far. Failure-path tests: Deferred by student.
+  - Reasons still owed: the discriminated union; fetch-after-pick; HTTP 400 → `notFound`; `notFound` for an empty filter result and dropping a missing `feature_code`; excluding `PPLH`/`PPLQ`/`PPLW`; moving `Status` to `shared.ts`.
+- **Concepts explained:** None new.
+- **TODO:** Next session: effect dependencies and the `SearchState` tool, then `useWeatherSearch`, the loading and error UI, and Features 4–8. Open review items: `weather_code` in the `getWeather` guard, the `badRequest` message, `query` undefined in `notFound`.
