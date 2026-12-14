@@ -1,11 +1,16 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
 import { App } from './App';
 
-// Smoke test — proves the Vitest + RTL + jsdom + jest-dom setup works.
-// Replace / expand with real behavior tests as you build the app (see TASK.md, Feature 8).
 describe('App', () => {
-  it('renders the starting heading', () => {
+  it('uses the selected units for submited search', async () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: /weather dashboard/iu })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getAllByLabelText('Units')[0], 'imperial');
+    await userEvent.type(screen.getByLabelText('City'), 'London');
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(screen.getByText('Searching for: London with units: imperial')).toBeInTheDocument();
   });
 });
