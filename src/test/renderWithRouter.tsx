@@ -1,0 +1,10 @@
+import { render } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from '../routes';
+
+export function renderWithRouter(url: string = '/') {
+  const router = createMemoryRouter(routes, { initialEntries: [url] });
+  const utils = render(<RouterProvider router={router} />);
+
+  return { ...utils, router };
+}

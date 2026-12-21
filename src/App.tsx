@@ -6,15 +6,29 @@
  * assistant, and build it in small, understood steps. Replace this component as
  * you go, and record each decision in CHANGELOG.md.
  */
+
+import { Link, Outlet, NavLink, useMatch } from 'react-router';
+
 export function App() {
+  const isHomePage = useMatch('/');
+  const isDetailsPage = useMatch('/details/:id');
+  const isCatalogShown = isHomePage || isDetailsPage;
+
   return (
-    <main>
-      <h1>Character Catalog — start here</h1>
-      <p>
-        Open <code>TASK.md</code> for the requirements, then work through them with your AI
-        assistant as a coach (see <code>CLAUDE.md</code>). Log every decision in{' '}
-        <code>CHANGELOG.md</code>.
-      </p>
-    </main>
+    <div>
+      <header>
+        <h1>Character Catalog</h1>
+
+        <nav aria-label="Main">
+          <Link to="/" aria-current={isCatalogShown ? 'page' : undefined}>
+            Catalog
+          </Link>
+          <NavLink to="/about">About</NavLink>
+        </nav>
+      </header>
+      <main>
+        <Outlet />
+      </main>
+    </div>
   );
 }
