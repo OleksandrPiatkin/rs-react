@@ -126,3 +126,13 @@
 - **Decision & justification:** Unresolved (not student's call): nothing to decide.
 - **Concepts explained:** Explain-back (correct): "browser handles the click on a link via the Router, server not involved; the server has a single HTML and there is no rendered HTML for each route." Added: the server doesn't generate the HTML per request. `vite build` writes one static `index.html` at build time, and the server only hands out files. That is also why a reload of `/rs-react/about` on GitHub Pages gets a 404: no `about` file exists on the server, so the SPA fallback (Technical Requirement 5) is needed.
 - **TODO:** Commit the work. SPA fallback on Pages. Detail-view unit tests undecided. Optional test showing the layout and a child route together. Playwright `baseURL` vs `/rs-react/`.
+
+## 2026-12-21 — SPA fallback on GitHub Pages
+
+- **Did:** No code yet. The approach is chosen.
+- **Options considered:** Approach: `404.html` as a copy of `index.html`, a redirect `404.html` that encodes the path into a query string and restores it with `history.replaceState`, or a hash router (`createHashRouter`). Criteria: the HTTP status for deep links, whether the URL schema already chosen (`/details/:id?page=…`) is kept, and how much extra code to maintain. Where the copy happens: a `cp` step in CI, a `postbuild` script in `package.json`, or a Vite plugin. Criteria: whether a local `pnpm build` also produces the file, whether it works on Windows, and whether a reviewer can see where the file comes from. Reading: GitHub Pages docs on custom 404 pages.
+- **Decision & justification:**
+  - Approach: copy `index.html` to `404.html`. "App will boot, read window.location and load the correct page." The student first planned to strip the basename by hand. Corrected: `createBrowserRouter`'s `basename` already does it.
+  - Where: a `postbuild` script using Node's `copyFileSync('dist/index.html', 'dist/404.html')`. Declined by student: chose `postbuild` + `copyFileSync` but gave no reason over a CI step or a Vite plugin. Justification still owed.
+- **Concepts explained:** GitHub Pages serves `404.html` for any path it has no file for (with HTTP status 404). The router's `basename` strips `/rs-react` from `window.location` before matching routes.
+- **TODO:** Implement it and check that `dist/404.html` exists after a local `pnpm build`. pnpm handles `pre`/`post` scripts differently from npm, so confirm the script runs. After deploying, reload `/rs-react/about` on Pages to check. Still open: detail-view unit tests, the list loader decision (Feature 3), and Playwright `baseURL` vs `/rs-react/`.
