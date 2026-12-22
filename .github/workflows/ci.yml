@@ -2,9 +2,14 @@ name: CI
 
 on:
   push:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -23,6 +28,11 @@ jobs:
       - run: pnpm format
       - run: pnpm coverage
       - run: pnpm build
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/routing_OleksandrPiatkin'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
 
   e2e:
     runs-on: ubuntu-latest
@@ -42,3 +52,17 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  deploy:
+    needs: [check, e2e]
+    if: github.ref == 'refs/heads/routing_OleksandrPiatkin'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,15 @@
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+
+.pagination a,
+.pagination [aria-disabled='true'] {
+  padding: 0.4rem 0.9rem;
+}
+
+.pagination [aria-disabled='true'] {
+  color: #9b9b9b;
+}
