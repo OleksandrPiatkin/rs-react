@@ -63,4 +63,10 @@ describe('SearchBox', () => {
     expect(router.state.location.search).toBe('?search=morty&page=1');
     expect(screen.getByRole('textbox', { name: 'Search characters' })).toHaveFocus();
   });
+
+  it('trims the input when the search stays the same', async () => {
+    renderSearchBox('/?search=rick&page=2');
+    await submitSearch('  rick  ');
+    expect(screen.getByRole('textbox', { name: 'Search characters' })).toHaveValue('rick');
+  });
 });

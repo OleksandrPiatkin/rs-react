@@ -1,24 +1,24 @@
-import { useEffect, useRef, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 export function SearchBox() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const inputRef = useRef<HTMLInputElement>(null);
+
   const search = searchParams.get('search') ?? '';
 
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.value = search;
-    }
-  }, [search]);
+  const [text, setText] = useState(search);
+  const [lastSearch, setLastSearch] = useState(search);
+
+  if (search !== lastSearch) {
+    setLastSearch(search);
+    setText(search);
+  }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get('search') ?? '').trim();
-    if (inputRef.current) {
-      inputRef.current.value = value;
-    }
+    const value = text.trim();
+    setText(value);
 
     const params = new URLSearchParams();
     if (value) {
@@ -30,7 +30,12 @@ export function SearchBox() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <input ref={inputRef} name="search" aria-label="Search characters" defaultValue={search} />
+      <input
+        name="search"
+        aria-label="Search characters"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
       <button type="submit">Search</button>
     </form>
   );
