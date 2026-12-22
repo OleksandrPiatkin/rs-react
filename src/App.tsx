@@ -8,6 +8,7 @@
  */
 
 import { Link, Outlet, NavLink, useMatch } from 'react-router';
+import { SearchBox } from './catalog/SearchBox';
 
 export function App() {
   const isHomePage = useMatch('/');
@@ -25,6 +26,8 @@ export function App() {
           </Link>
           <NavLink to="/about">About</NavLink>
         </nav>
+
+        {isCatalogShown && <SearchBox />}
       </header>
       <main>
         <Outlet />

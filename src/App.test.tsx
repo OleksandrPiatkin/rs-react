@@ -3,7 +3,7 @@ import { renderWithRouter } from './test/renderWithRouter';
 
 describe('App', () => {
   it('renders the app', () => {
-    renderWithRouter();
+    renderWithRouter('/about');
     expect(screen.getByRole('heading', { name: 'Character Catalog' })).toBeInTheDocument();
   });
 });

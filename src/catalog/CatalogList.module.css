@@ -1,0 +1,35 @@
+.listArea {
+  position: relative;
+}
+
+.catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  width: 50vw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 12rem;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+@media (width < 40rem) {
+  .catalog {
+    width: 100%;
+  }
+}

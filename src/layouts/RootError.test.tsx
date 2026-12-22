@@ -34,6 +34,16 @@ describe('RootError', () => {
     expect(await screen.findByText('404 Not Found')).toBeInTheDocument();
   });
 
+  it('renders a thrown string', async () => {
+    renderWithError({
+      loader: () => {
+        // oxlint-disable-next-line no-throw-literal -- a thrown string is the case under test
+        throw 'Plain text error';
+      },
+    });
+    expect(await screen.findByText('Plain text error')).toBeInTheDocument();
+  });
+
   it('renders data of a 404 response', async () => {
     renderWithError({
       loader: () => {

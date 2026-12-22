@@ -12,8 +12,10 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  align-items: flex-start;
-  background: #6363639b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #c3c3c3e2;
 }
 
 .wheel {

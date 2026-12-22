@@ -2,6 +2,9 @@ import type { RouteObject } from 'react-router';
 import { RootError } from './layouts/RootError';
 import { App } from './App';
 import { AboutPage } from './pages/AboutPage';
+import { CatalogList } from './catalog/CatalogList';
+import { ListError } from './catalog/ListError';
+import { listLoader } from './catalog/ListLoader';
 
 export const routes: RouteObject[] = [
   {
@@ -10,8 +13,18 @@ export const routes: RouteObject[] = [
     errorElement: <RootError />,
     children: [
       {
-        index: true,
-        element: <div>card</div>,
+        loader: listLoader,
+        element: <CatalogList />,
+        errorElement: <ListError />,
+        children: [
+          {
+            index: true,
+          },
+          {
+            path: 'details/:id',
+            element: <div>details</div>,
+          },
+        ],
       },
       {
         path: '*',
